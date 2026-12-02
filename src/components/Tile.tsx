@@ -1,6 +1,6 @@
 // Tile.tsx
-// Represents a single tile in the grid. Handles rendering based on tile state (start, end, wall, path, etc.) and mouse events.
-import { twMerge } from "tailwind-merge";
+// Represents a single tile in the grid. Handles rendering based on tile state and pointer events.
+import { memo } from "react";
 import {
   END_TILE_STYLE,
   MAX_ROWS,
@@ -11,22 +11,11 @@ import {
   WALL_TILE_STYLE,
 } from "../utils/constants";
 
-interface MouseFunction {
+interface PointerTileHandler {
   (row: number, col: number): void;
 }
 
-export function Tile({
-  row,
-  col,
-  isStart,
-  isEnd,
-  isTraversed,
-  isWall,
-  isPath,
-  handleMouseDown,
-  handleMouseUp,
-  handleMouseEnter,
-}: {
+interface TileProps {
   row: number;
   col: number;
   isStart: boolean;
@@ -34,38 +23,46 @@ export function Tile({
   isTraversed: boolean;
   isWall: boolean;
   isPath: boolean;
-  handleMouseDown: MouseFunction;
-  handleMouseUp: MouseFunction;
-  handleMouseEnter: MouseFunction;
-}) {
-  // Determine the style for the tile based on its state
-  let tileTyleStyle;
+  handlePointerDown: PointerTileHandler;
+}
+
+export const Tile = memo(function Tile({
+  row,
+  col,
+  isStart,
+  isEnd,
+  isTraversed,
+  isWall,
+  isPath,
+  handlePointerDown,
+}: TileProps) {
+  let tileStyle = TILE_STYLE;
+  let cursorClass = "";
 
   if (isStart) {
-    tileTyleStyle = START_TILE_STYLE;
+    tileStyle = START_TILE_STYLE;
+    cursorClass = " cursor-grab active:cursor-grabbing";
   } else if (isEnd) {
-    tileTyleStyle = END_TILE_STYLE;
+    tileStyle = END_TILE_STYLE;
+    cursorClass = " cursor-grab active:cursor-grabbing";
   } else if (isWall) {
-    tileTyleStyle = WALL_TILE_STYLE;
+    tileStyle = WALL_TILE_STYLE;
   } else if (isPath) {
-    tileTyleStyle = PATH_TILE_STYLE;
+    tileStyle = PATH_TILE_STYLE;
   } else if (isTraversed) {
-    tileTyleStyle = TRAVERSED_TILE_STYLE;
-  } else {
-    tileTyleStyle = TILE_STYLE;
+    tileStyle = TRAVERSED_TILE_STYLE;
   }
 
-  const borderStyle =
-    row === MAX_ROWS - 1 ? "border-b" : col === 0 ? "border-l" : "";
-  const edgeStyle = row === MAX_ROWS - 1 && col === 0 ? "border-l" : "";
+  const bottomBorder = row === MAX_ROWS - 1 ? " border-b" : "";
+  const leftBorder = col === 0 ? " border-l" : "";
 
   return (
     <div
-      className={twMerge(tileTyleStyle, borderStyle, edgeStyle)}
+      className={`${tileStyle}${bottomBorder}${leftBorder}${cursorClass}`}
       id={`${row}-${col}`}
-      onMouseDown={() => handleMouseDown(row, col)}
-      onMouseUp={() => handleMouseUp(row, col)}
-      onMouseEnter={() => handleMouseEnter(row, col)}
+      data-row={row}
+      data-col={col}
+      onPointerDown={() => handlePointerDown(row, col)}
     />
   );
-}
+});

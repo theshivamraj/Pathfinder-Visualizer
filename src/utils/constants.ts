@@ -1,6 +1,6 @@
 // constants.ts
 // Configuration and style constants for the pathfinding visualizer.
-import { AlgorithmSelectType, MazeSelectType, SpeedSelectType } from "./types";
+import { AlgorithmSelectType, MazeSelectType, SpeedSelectType, SpeedType } from "./types";
 
 // Grid dimensions
 export const MAX_ROWS = 39;
@@ -32,9 +32,9 @@ export const END_TILE_CONFIGURATION = {
   parent: null,
 };
 
-// Tile style classes
+// Tile style classes (sized by parent CSS Grid to fit viewport)
 export const TILE_STYLE =
-  "lg:w-[17px] md:w-[15px] xs:w-[8px] w-[7px] lg:h-[17px] md:h-[15px] xs:h-[8px] h-[7px] border-t border-r border-sky-200";
+  "w-full h-full border-t border-r border-sky-200 select-none";
 export const TRAVERSED_TILE_STYLE = TILE_STYLE + " bg-cyan-500";
 export const START_TILE_STYLE = TILE_STYLE + " bg-green-500";
 export const END_TILE_STYLE = TILE_STYLE + " bg-red-600";
@@ -64,3 +64,6 @@ export const SPEEDS: SpeedSelectType[] = [
 
 export const SLEEP_TIME = 8;
 export const EXTENDED_SLEEP_TIME = 30;
+
+export const getSpeedMultiplier = (speed: SpeedType): number =>
+  SPEEDS.find((s) => s.value === speed)?.value ?? 1;

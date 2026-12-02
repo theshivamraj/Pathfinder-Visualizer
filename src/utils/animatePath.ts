@@ -2,8 +2,8 @@ import {
   EXTENDED_SLEEP_TIME,
   PATH_TILE_STYLE,
   SLEEP_TIME,
-  SPEEDS,
   TRAVERSED_TILE_STYLE,
+  getSpeedMultiplier,
 } from "./constants";
 import { isEqual } from "./helpers";
 import { SpeedType, TileType } from "./types";
@@ -13,29 +13,53 @@ export const animatePath = (
   path: TileType[],
   startTile: TileType,
   endTile: TileType,
-  speed: SpeedType
-) => {
+  speed: SpeedType,
+  onComplete?: () => void
+): (() => void) => {
+  const timeouts: number[] = [];
+  const speedMultiplier = getSpeedMultiplier(speed);
+  const traversalStepMs = SLEEP_TIME * speedMultiplier;
+  const pathStepMs = EXTENDED_SLEEP_TIME * speedMultiplier;
+  const traversalDuration = traversalStepMs * traversedTiles.length;
+  const totalDuration = traversalDuration + pathStepMs * path.length + 100;
+
   for (let i = 0; i < traversedTiles.length; i++) {
-    setTimeout(() => {
-      const tile = traversedTiles[i];
-      if (!isEqual(tile, startTile) && !isEqual(tile, endTile)) {
-        document.getElementById(
-          `${tile.row}-${tile.col}`
-        )!.className = `${TRAVERSED_TILE_STYLE} animate-traversed`;
+    const tile = traversedTiles[i];
+    if (isEqual(tile, startTile) || isEqual(tile, endTile)) continue;
+
+    const id = window.setTimeout(() => {
+      const el = document.getElementById(`${tile.row}-${tile.col}`);
+      if (el) {
+        el.className = `${TRAVERSED_TILE_STYLE} animate-traversed`;
       }
-    }, SLEEP_TIME * i * SPEEDS.find((s) => s.value === speed)!.value); // Calculate delay based on speed
+    }, traversalStepMs * i);
+    timeouts.push(id);
   }
 
-  setTimeout(() => {
+  const pathTriggerId = window.setTimeout(() => {
     for (let i = 0; i < path.length; i++) {
-      setTimeout(() => {
-        const tile = path[i];
-        if (!isEqual(tile, startTile) && !isEqual(tile, endTile)) {
-          document.getElementById(
-            `${tile.row}-${tile.col}`
-          )!.className = `${PATH_TILE_STYLE} animate-path`;
+      const tile = path[i];
+      if (isEqual(tile, startTile) || isEqual(tile, endTile)) continue;
+
+      const id = window.setTimeout(() => {
+        const el = document.getElementById(`${tile.row}-${tile.col}`);
+        if (el) {
+          el.className = `${PATH_TILE_STYLE} animate-path`;
         }
-      }, EXTENDED_SLEEP_TIME * i * SPEEDS.find((s) => s.value === speed)!.value); // Calculate delay based on speed
+      }, pathStepMs * i);
+      timeouts.push(id);
     }
-  }, SLEEP_TIME * traversedTiles.length * SPEEDS.find((s) => s.value === speed)!.value); // Calculate delay based on the total traversal time
+  }, traversalDuration);
+  timeouts.push(pathTriggerId);
+
+  if (onComplete) {
+    const completeId = window.setTimeout(onComplete, totalDuration);
+    timeouts.push(completeId);
+  }
+
+  return () => {
+    for (let i = 0; i < timeouts.length; i++) {
+      window.clearTimeout(timeouts[i]);
+    }
+  };
 };

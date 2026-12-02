@@ -1,21 +1,26 @@
-import { MutableRefObject, useState } from "react";
+import { MutableRefObject, useEffect, useRef, useState } from "react";
 import { usePathfinding } from "../hooks/usePathfinding";
-import { useTile } from "../hooks/useTile";
-import {
-  EXTENDED_SLEEP_TIME,
-  MAZES,
-  PATHFINDING_ALGORITHMS,
-  SLEEP_TIME,
-  SPEEDS,
-} from "../utils/constants";
-import { resetGrid } from "../utils/resetGrid";
-import { AlgorithmType, MazeType, SpeedType } from "../utils/types";
-import { Select } from "./Select";
 import { useSpeed } from "../hooks/useSpeed";
-import { runMazeAlgorithm } from "../utils/runMazeAlgorithm";
-import { PlayButton } from "./PlayButton";
-import { runPathfindingAlgorithm } from "../utils/runPathfindingAlgorithm";
+import { useTile } from "../hooks/useTile";
 import { animatePath } from "../utils/animatePath";
+import { MAZES, PATHFINDING_ALGORITHMS, SPEEDS } from "../utils/constants";
+import { resetGrid } from "../utils/resetGrid";
+import { runMazeAlgorithm } from "../utils/runMazeAlgorithm";
+import {
+  PathfindingMetrics,
+  runPathfindingAlgorithm,
+} from "../utils/runPathfindingAlgorithm";
+import { AlgorithmType, MazeType, SpeedType } from "../utils/types";
+import { PlayButton } from "./PlayButton";
+import { Select } from "./Select";
+
+const LEGEND_ITEMS = [
+  { label: "Start (drag)", color: "bg-green-500" },
+  { label: "End (drag)", color: "bg-red-600" },
+  { label: "Wall", color: "bg-gray-200" },
+  { label: "Visited", color: "bg-cyan-500" },
+  { label: "Path", color: "bg-green-600" },
+];
 
 export function Nav({
   isVisualizationRunningRef,
@@ -23,6 +28,10 @@ export function Nav({
   isVisualizationRunningRef: MutableRefObject<boolean>;
 }) {
   const [isDisabled, setIsDisabled] = useState(false);
+  const [isRunning, setIsRunning] = useState(false);
+  const [metrics, setMetrics] = useState<PathfindingMetrics | null>(null);
+  const cancelAnimationRef = useRef<(() => void) | null>(null);
+
   const {
     maze,
     setMaze,
@@ -36,61 +45,92 @@ export function Nav({
   const { startTile, endTile } = useTile();
   const { speed, setSpeed } = useSpeed();
 
-  const handleGenerateMaze = (maze: MazeType) => {
-    if (maze === "NONE") {
-      setMaze(maze);
+  useEffect(() => {
+    return () => {
+      cancelAnimationRef.current?.();
+    };
+  }, []);
+
+  const handleGenerateMaze = (nextMaze: MazeType) => {
+    setMetrics(null);
+    if (nextMaze === "NONE") {
+      setMaze(nextMaze);
       resetGrid({ grid, startTile, endTile });
+      setIsGraphVisualized(false);
       return;
     }
 
-    setMaze(maze);
+    setMaze(nextMaze);
     setIsDisabled(true);
     runMazeAlgorithm({
-      maze,
+      maze: nextMaze,
       grid,
       startTile,
       endTile,
       setIsDisabled,
       speed,
     });
-    const newGrid = grid.slice();
-    setGrid(newGrid);
+    setGrid(grid.slice());
     setIsGraphVisualized(false);
   };
 
   const handlerRunVisualizer = () => {
-    if (isGraphVisualized) {
+    if (isRunning) {
+      cancelAnimationRef.current?.();
+      cancelAnimationRef.current = null;
+      isVisualizationRunningRef.current = false;
+      setIsRunning(false);
+      setIsDisabled(false);
       setIsGraphVisualized(false);
+      setMetrics(null);
       resetGrid({ grid: grid.slice(), startTile, endTile });
       return;
     }
 
-    const { traversedTiles, path } = runPathfindingAlgorithm({
-      algorithm,
-      grid,
+    if (isGraphVisualized) {
+      setIsGraphVisualized(false);
+      setMetrics(null);
+      resetGrid({ grid: grid.slice(), startTile, endTile });
+      return;
+    }
+
+    const { traversedTiles, path, metrics: runMetrics } =
+      runPathfindingAlgorithm({
+        algorithm,
+        grid,
+        startTile,
+        endTile,
+      });
+
+    setMetrics(runMetrics);
+    setIsDisabled(true);
+    setIsRunning(true);
+    isVisualizationRunningRef.current = true;
+
+    cancelAnimationRef.current = animatePath(
+      traversedTiles,
+      path,
       startTile,
       endTile,
-    });
-
-    animatePath(traversedTiles, path, startTile, endTile, speed);
-    setIsDisabled(true);
-    isVisualizationRunningRef.current = true;
-    setTimeout(() => {
-      const newGrid = grid.slice();
-      setGrid(newGrid);
-      setIsGraphVisualized(true);
-      setIsDisabled(false);
-      isVisualizationRunningRef.current = false;
-    }, SLEEP_TIME * (traversedTiles.length + SLEEP_TIME * 2) + EXTENDED_SLEEP_TIME * (path.length + 60) * SPEEDS.find((s) => s.value === speed)!.value);
+      speed,
+      () => {
+        cancelAnimationRef.current = null;
+        setGrid(grid.slice());
+        setIsGraphVisualized(true);
+        setIsRunning(false);
+        setIsDisabled(false);
+        isVisualizationRunningRef.current = false;
+      }
+    );
   };
 
   return (
-    <div className="flex items-center justify-center min-h-[4.5rem] border-b shadow-gray-600 sm:px-5 px-0">
-      <div className="flex items-center lg:justify-between justify-center w-full sm:w-[52rem]">
-        <h1 className="lg:flex hidden w-[40%] text-2xl pl-1">
+    <div className="flex flex-col items-center justify-center border-b border-gray-800 sm:px-5 px-2">
+      <div className="flex items-center lg:justify-between justify-center w-full max-w-5xl min-h-[4rem]">
+        <h1 className="lg:flex hidden text-2xl font-semibold tracking-tight pl-1">
           Pathfinding Visualizer
         </h1>
-        <div className="flex sm:items-end items-center justify-start sm:justify-between sm:flex-row flex-col sm:space-y-0 space-y-3 sm:py-0 py-4 sm:space-x-4">
+        <div className="flex sm:items-end items-center justify-start sm:justify-between sm:flex-row flex-wrap gap-3 sm:py-2 py-3">
           <Select
             label="Maze"
             value={maze}
@@ -115,15 +155,37 @@ export function Nav({
             options={SPEEDS}
             isDisabled={isDisabled}
             onChange={(e) => {
-              setSpeed(parseInt(e.target.value) as SpeedType);
+              setSpeed(parseFloat(e.target.value) as SpeedType);
             }}
           />
           <PlayButton
             isDisabled={isDisabled}
+            isRunning={isRunning}
             isGraphVisualized={isGraphVisualized}
             handlerRunVisualizer={handlerRunVisualizer}
           />
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 w-full max-w-5xl pb-2 text-xs text-gray-300">
+        <div className="flex flex-wrap items-center gap-4">
+          {LEGEND_ITEMS.map((item) => (
+            <div key={item.label} className="flex items-center gap-1.5">
+              <span className={`inline-block w-3 h-3 rounded-sm ${item.color}`} />
+              <span>{item.label}</span>
+            </div>
+          ))}
+        </div>
+
+        {metrics && (
+          <div className="flex items-center gap-4 font-mono text-sky-300">
+            <span>Visited: {metrics.visitedCount}</span>
+            <span>
+              Path: {metrics.pathLength > 0 ? metrics.pathLength : "No path"}
+            </span>
+            <span>Time: {metrics.timeMs} ms</span>
+          </div>
+        )}
       </div>
     </div>
   );

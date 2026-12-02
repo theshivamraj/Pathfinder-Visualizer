@@ -1,77 +1,67 @@
 // aStar.ts
-// Implements the A* pathfinding algorithm for grid-based navigation.
+// Implements the A* pathfinding algorithm using a binary min-heap.
 import { getUntraversedNeighbors } from "../../../utils/getUntraversedNeighbors";
-import { dropFromQueue, isEqual } from "../../../utils/helpers";
+import { isEqual } from "../../../utils/helpers";
 import { initFunctionCost, initHeuristicCost } from "../../../utils/heuristics";
+import { MinHeap } from "../../../utils/minHeap";
 import { GridType, TileType } from "../../../utils/types";
 
-/**
- * Runs the A* pathfinding algorithm on the given grid.
- * @param grid The grid to search.
- * @param startTile The starting tile.
- * @param endTile The ending tile.
- * @returns An object containing traversed tiles and the path.
- */
 export const aStar = (
   grid: GridType,
   startTile: TileType,
   endTile: TileType
 ) => {
-  const traversedTiles = []; // Initialize an array to store traversed tiles
-  const heuristicCost = initHeuristicCost(grid, endTile); // Initialize the heuristic cost for each tile
-  const functionCost = initFunctionCost(); // Initialize the function cost for each tile
-  const base = grid[startTile.row][startTile.col]; // Get the start tile from the grid
-  base.distance = 0; // Set the distance of the start tile to 0
+  const traversedTiles: TileType[] = [];
+  const heuristicCost = initHeuristicCost(grid, endTile);
+  const functionCost = initFunctionCost();
+  const base = grid[startTile.row][startTile.col];
+  base.distance = 0;
   functionCost[base.row][base.col] =
-    base.distance + heuristicCost[base.row][base.col]; // Calculate the initial function cost for the start tile
-  base.isTraversed = true; // Mark the start tile as traversed
-  const untraversedTiles = [base]; // Initialize the queue with the start tile
+    base.distance + heuristicCost[base.row][base.col];
 
-  while (untraversedTiles.length > 0) {
-    // Continue while there are untraversed tiles
-    untraversedTiles.sort((a, b) => {
-      // Sort the queue by function cost
-      if (functionCost[a.row][a.col] === functionCost[b.row][b.col]) {
-        // In a tie, choose the path which has made the most progress
-        // so far, i.e. the one with the shortest heuristic distance
-        // remaining.
-        return b.distance - a.distance; // Sort by distance if function costs are equal
-      }
-      return functionCost[a.row][a.col] - functionCost[b.row][b.col]; // Sort by function cost
-    });
-    const currentTile = untraversedTiles.shift(); // Get the tile with the smallest function cost
-    if (currentTile) {
-      // If the current tile is valid
-      if (currentTile.isWall) continue; // Skip if the tile is a wall
-      if (currentTile.distance === Infinity) break; // Break if the tile's distance is infinity
-      currentTile.isTraversed = true; // Mark the tile as traversed
-      traversedTiles.push(currentTile); // Add the tile to the traversed tiles array
-      if (isEqual(currentTile, endTile)) break; // Break if the tile is the end tile
+  const heap = new MinHeap<TileType>((a, b) => {
+    const fDiff = functionCost[a.row][a.col] - functionCost[b.row][b.col];
+    if (fDiff === 0) {
+      return b.distance - a.distance;
+    }
+    return fDiff;
+  });
+  heap.push(base);
 
-      const neighbors = getUntraversedNeighbors(grid, currentTile); // Get untraversed neighbors of the tile
-      for (let i = 0; i < neighbors.length; i += 1) {
-        // Iterate through each neighbor
-        const distanceToNeighbor = currentTile.distance + 1; // Calculate the distance to the neighbor
-        if (distanceToNeighbor < neighbors[i].distance) {
-          // Check if a shorter path is found
-          dropFromQueue(neighbors[i], untraversedTiles); // Remove the neighbor from the queue
-          neighbors[i].distance = distanceToNeighbor; // Update the neighbor's distance
-          functionCost[neighbors[i].row][neighbors[i].col] =
-            neighbors[i].distance + heuristicCost[neighbors[i].row][neighbors[i].col]; // Update function cost
-          neighbors[i].parent = currentTile; // Set the parent for path reconstruction
-          untraversedTiles.push(neighbors[i]); // Add neighbor to the queue
-        }
+  while (!heap.isEmpty()) {
+    const currentTile = heap.pop();
+    if (!currentTile) break;
+    if (currentTile.isWall || currentTile.isTraversed) continue;
+    if (currentTile.distance === Infinity) break;
+
+    currentTile.isTraversed = true;
+    traversedTiles.push(currentTile);
+    if (isEqual(currentTile, endTile)) break;
+
+    const neighbors = getUntraversedNeighbors(grid, currentTile);
+    for (let i = 0; i < neighbors.length; i += 1) {
+      const neighbor = neighbors[i];
+      const distanceToNeighbor = currentTile.distance + 1;
+      if (distanceToNeighbor < neighbor.distance) {
+        neighbor.distance = distanceToNeighbor;
+        functionCost[neighbor.row][neighbor.col] =
+          neighbor.distance + heuristicCost[neighbor.row][neighbor.col];
+        neighbor.parent = currentTile;
+        heap.push(neighbor);
       }
     }
   }
 
-  // Reconstruct the path from end to start
-  const path = [];
-  let current = grid[endTile.row][endTile.col];
-  while (current !== null) {
-    current.isPath = true;
-    path.unshift(current);
-    current = current.parent!;
+  const path: TileType[] = [];
+  const target = grid[endTile.row][endTile.col];
+  if (target.parent !== null || isEqual(target, startTile)) {
+    let current: TileType | null = target;
+    while (current !== null) {
+      current.isPath = true;
+      path.unshift(current);
+      current = current.parent;
+    }
   }
+
   return { traversedTiles, path };
 };

@@ -49,13 +49,47 @@ export const checkIfStartOrEnd = (row: number, col: number) => {
  */
 export const createNewGrid = (grid: GridType, row: number, col: number) => {
   const newGrid = grid.slice();
-  const newTile = {
-    ...newGrid[row][col],
-    isWall: !newGrid[row][col].isWall,
+  const newRow = newGrid[row].slice();
+  newRow[col] = {
+    ...newRow[col],
+    isWall: !newRow[col].isWall,
   };
 
-  newGrid[row][col] = newTile;
+  newGrid[row] = newRow;
   return newGrid;
+};
+
+/**
+ * Moves the start or end tile to a new coordinate and returns the updated grid and tile.
+ */
+export const moveSpecialTile = (
+  grid: GridType,
+  fromTile: TileType,
+  toRow: number,
+  toCol: number,
+  kind: "start" | "end"
+): { grid: GridType; tile: TileType } => {
+  const newGrid = grid.slice();
+  const oldRow = newGrid[fromTile.row].slice();
+  oldRow[fromTile.col] = {
+    ...oldRow[fromTile.col],
+    isStart: kind === "start" ? false : oldRow[fromTile.col].isStart,
+    isEnd: kind === "end" ? false : oldRow[fromTile.col].isEnd,
+  };
+  newGrid[fromTile.row] = oldRow;
+
+  const targetRow =
+    toRow === fromTile.row ? oldRow : newGrid[toRow].slice();
+  const updatedTile: TileType = {
+    ...targetRow[toCol],
+    isWall: false,
+    isStart: kind === "start" ? true : targetRow[toCol].isStart,
+    isEnd: kind === "end" ? true : targetRow[toCol].isEnd,
+  };
+  targetRow[toCol] = updatedTile;
+  newGrid[toRow] = targetRow;
+
+  return { grid: newGrid, tile: updatedTile };
 };
 
 /**

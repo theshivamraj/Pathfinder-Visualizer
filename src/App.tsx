@@ -16,7 +16,7 @@ function App() {
     <PathfindingProvider>
       <TileProvider>
         <SpeedProvider>
-          <div className="h-screen w-screen flex flex-col bg-[#131416]">
+          <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#131416]">
             {/* Navigation bar and controls */}
             <Nav isVisualizationRunningRef={isVisualizationRunningRef} />
             {/* Main grid for visualization */}

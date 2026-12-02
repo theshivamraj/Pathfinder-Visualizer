@@ -4,6 +4,12 @@ import { dfs } from "../lib/algorithms/pathfinding/dfs";
 import { dijkstra } from "../lib/algorithms/pathfinding/dijkstra";
 import { AlgorithmType, GridType, TileType } from "./types";
 
+export interface PathfindingMetrics {
+  visitedCount: number;
+  pathLength: number;
+  timeMs: number;
+}
+
 export const runPathfindingAlgorithm = ({
   algorithm,
   grid,
@@ -15,16 +21,32 @@ export const runPathfindingAlgorithm = ({
   startTile: TileType;
   endTile: TileType;
 }) => {
+  const startTime = performance.now();
+
+  let result: { traversedTiles: TileType[]; path: TileType[] };
   switch (algorithm) {
     case "BFS":
-      return bfs(grid, startTile, endTile);
+      result = bfs(grid, startTile, endTile);
+      break;
     case "DFS":
-      return dfs(grid, startTile, endTile);
+      result = dfs(grid, startTile, endTile);
+      break;
     case "DIJKSTRA":
-      return dijkstra(grid, startTile, endTile);
+      result = dijkstra(grid, startTile, endTile);
+      break;
     case "A_STAR":
-      return aStar(grid, startTile, endTile);
+      result = aStar(grid, startTile, endTile);
+      break;
     default:
-      return bfs(grid, startTile, endTile);
+      result = bfs(grid, startTile, endTile);
   }
+
+  const timeMs = Number((performance.now() - startTime).toFixed(2));
+  const metrics: PathfindingMetrics = {
+    visitedCount: result.traversedTiles.length,
+    pathLength: result.path.length,
+    timeMs,
+  };
+
+  return { ...result, metrics };
 };
