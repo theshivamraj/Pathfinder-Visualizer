@@ -53,14 +53,15 @@ export function Nav({
 
   const handleGenerateMaze = (nextMaze: MazeType) => {
     setMetrics(null);
+    setMaze(nextMaze);
+    setIsGraphVisualized(false);
+    resetGrid({ grid, startTile, endTile });
+
     if (nextMaze === "NONE") {
-      setMaze(nextMaze);
-      resetGrid({ grid, startTile, endTile });
-      setIsGraphVisualized(false);
+      setGrid(grid.slice());
       return;
     }
 
-    setMaze(nextMaze);
     setIsDisabled(true);
     runMazeAlgorithm({
       maze: nextMaze,
@@ -71,7 +72,6 @@ export function Nav({
       speed,
     });
     setGrid(grid.slice());
-    setIsGraphVisualized(false);
   };
 
   const handlerRunVisualizer = () => {
@@ -102,7 +102,7 @@ export function Nav({
         endTile,
       });
 
-    setMetrics(runMetrics);
+    setMetrics(null);
     setIsDisabled(true);
     setIsRunning(true);
     isVisualizationRunningRef.current = true;
@@ -116,6 +116,7 @@ export function Nav({
       () => {
         cancelAnimationRef.current = null;
         setGrid(grid.slice());
+        setMetrics(runMetrics);
         setIsGraphVisualized(true);
         setIsRunning(false);
         setIsDisabled(false);
